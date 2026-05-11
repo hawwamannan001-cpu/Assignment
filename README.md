@@ -1,16 +1,58 @@
-# assignment
+# Student Management App
 
-A new Flutter project.
+## Project Description
+This is a simple Flutter mobile application developed for student management.
 
-## Getting Started
+The application includes:
+- Register Screen
+- Login Screen
+- Dashboard Screen
+- Form Validation
+- Navigation between screens
 
-This project is a starting point for a Flutter application.
+The app is built using Flutter and Dart with a clean modern UI.
 
-A few resources to get you started if this is your first Flutter project:
+---
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+# Student Information
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Student Name
+Hawwa Mannan
+
+## Student ID
+SE 221073
+
+---
+
+# Features
+
+- User Registration
+- Login Authentication
+- Email Validation
+- Password Validation
+- Gender Selection
+- Dashboard Navigation
+- Subject List
+- Logout Functionality
+
+---
+
+# Technologies Used
+
+- Flutter
+- Dart
+- Material Design
+
+---
+
+# Project Structure
+# Screenshots
+
+## Register Screen
+![Register Screen](lib/screenshots/register.png)
+
+## Login Screen
+![Login Screen](lib/screenshots/login.png)
+
+## Dashboard Screen
+![Dashboard Screen](lib/screenshots/dashboard.png)
