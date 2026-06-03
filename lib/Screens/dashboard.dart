@@ -1,63 +1,47 @@
 import 'package:assignment/Screens/login.dart';
+import 'package:assignment/Screens/courses_screen.dart';
 import 'package:flutter/material.dart';
 
 class DashboardScreen extends StatelessWidget {
-  final subjects = [
-    "Mobile App Development",
-    "Software Re-engineering",
-    "MIS"
-  ];
+  const DashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color(0xFFF4F7FC),
+      backgroundColor: const Color(0xFFF4F7FC),
 
       appBar: AppBar(
-        title: Text(
+        title: const Text(
           "Student Dashboard",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1),
         ),
         centerTitle: true,
         elevation: 0,
         backgroundColor: Colors.teal,
       ),
 
-      body: Padding(
-        padding: EdgeInsets.all(18),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
         child: Column(
           children: [
-
             // Profile Section
             Container(
               width: double.infinity,
-              padding: EdgeInsets.all(20),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.teal,
-                    Colors.cyan,
-                  ],
+                gradient: const LinearGradient(
+                  colors: [Colors.teal, Colors.cyan],
                 ),
                 borderRadius: BorderRadius.circular(25),
               ),
-              child: Column(
+              child: const Column(
                 children: [
                   CircleAvatar(
                     radius: 42,
                     backgroundColor: Colors.white,
-                    child: Icon(
-                      Icons.school,
-                      size: 45,
-                      color: Colors.teal,
-                    ),
+                    child: Icon(Icons.school, size: 45, color: Colors.teal),
                   ),
-
                   SizedBox(height: 12),
-
                   Text(
                     "Welcome Student",
                     style: TextStyle(
@@ -66,119 +50,97 @@ class DashboardScreen extends StatelessWidget {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   SizedBox(height: 5),
-
                   Text(
                     "Explore your enrolled subjects",
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 15,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 15),
                   ),
                 ],
               ),
             ),
 
-            SizedBox(height: 25),
+            const SizedBox(height: 20),
 
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                "Subjects",
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+            // Quick-action cards
+            Row(
+              children: [
+                _DashboardCard(
+                  icon: Icons.library_books,
+                  label: 'Browse\nCourses',
+                  color: Colors.teal,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CoursesScreen()),
+                  ),
                 ),
+                const SizedBox(width: 14),
+                _DashboardCard(
+                  icon: Icons.add_circle_outline,
+                  label: 'Add New\nCourse',
+                  color: Colors.cyan,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CoursesScreen()),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 14),
+
+            // Feature list — fixed height, no Expanded
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: const [
+                  BoxShadow(
+                      color: Colors.black12,
+                      blurRadius: 6,
+                      offset: Offset(0, 4))
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Features',
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87),
+                  ),
+                  const Divider(height: 20),
+                  _FeatureRow(
+                      icon: Icons.download_done,
+                      text: 'Fetch courses from JSONPlaceholder API'),
+                  _FeatureRow(
+                      icon: Icons.add_box_outlined,
+                      text: 'Add new courses (POST)'),
+                  _FeatureRow(
+                      icon: Icons.edit_outlined,
+                      text: 'Edit existing courses (PUT)'),
+                  _FeatureRow(
+                      icon: Icons.delete_outline,
+                      text: 'Delete courses with confirmation'),
+                  _FeatureRow(
+                      icon: Icons.sync,
+                      text: 'Pull-to-refresh & error handling'),
+                  _FeatureRow(
+                      icon: Icons.layers,
+                      text: 'Clean service-layer architecture'),
+                ],
               ),
             ),
 
-            SizedBox(height: 12),
-
-            Expanded(
-              child: ListView.builder(
-                itemCount: subjects.length,
-                itemBuilder: (context, index) {
-
-                  IconData icon;
-
-                  if (index == 0) {
-                    icon = Icons.phone_android;
-                  } else if (index == 1) {
-                    icon = Icons.settings_backup_restore;
-                  } else {
-                    icon = Icons.computer;
-                  }
-
-                  return Container(
-                    margin: EdgeInsets.only(bottom: 15),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black12,
-                          blurRadius: 6,
-                          offset: Offset(0, 4),
-                        )
-                      ],
-                    ),
-                    child: ListTile(
-                      contentPadding: EdgeInsets.all(15),
-
-                      leading: Container(
-                        padding: EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.teal.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: Icon(
-                          icon,
-                          color: Colors.teal,
-                          size: 28,
-                        ),
-                      ),
-
-                      title: Text(
-                        subjects[index],
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-
-                      subtitle: Text(
-                        "Tap to view details",
-                        style: TextStyle(
-                          color: Colors.grey,
-                        ),
-                      ),
-
-                      trailing: Icon(
-                        Icons.arrow_forward_ios,
-                        color: Colors.teal,
-                        size: 18,
-                      ),
-
-                      onTap: () {
-                        Navigator.pushNamed(
-                          context,
-                          '/detail',
-                          arguments: subjects[index],
-                        );
-                      },
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            SizedBox(height: 10),
+            const SizedBox(height: 20),
 
             SizedBox(
               width: double.infinity,
-              height: 55,
+              height: 52,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.teal,
@@ -187,7 +149,7 @@ class DashboardScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(18),
                   ),
                 ),
-                child: Row(
+                child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.logout, color: Colors.white),
@@ -195,25 +157,94 @@ class DashboardScreen extends StatelessWidget {
                     Text(
                       "Logout",
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
                 onPressed: () {
-                  Navigator.push(
+                  Navigator.pushAndRemoveUntil(
                     context,
-                    MaterialPageRoute(
-                      builder: (context) => LoginScreen(),
-                    ),
+                    MaterialPageRoute(builder: (_) => LoginScreen()),
+                    (_) => false,
                   );
                 },
               ),
             ),
+
+            const SizedBox(height: 10),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DashboardCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _DashboardCard({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 100,
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: color.withOpacity(0.3)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 32),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontWeight: FontWeight.w600, color: color, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FeatureRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _FeatureRow({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(icon, color: Colors.teal, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(text,
+                style:
+                    const TextStyle(fontSize: 14, color: Colors.black87)),
+          ),
+        ],
       ),
     );
   }
