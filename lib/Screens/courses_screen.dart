@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../models/course.dart';
-import '../services/course_service.dart';
+import '../providers/course_provider.dart';
 import 'course_form_screen.dart';
 import 'course_detail_screen.dart';
 
+/// UI layer only. All data/state decisions now live in [CourseProvider].
+/// This screen just renders whatever state the provider exposes and
+/// forwards user actions (refresh, add, edit, delete, search) to it.
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
 
@@ -12,12 +16,6 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
-  final CourseService _service = CourseService();
-
-  List<Course> _courses = [];
-  bool _isLoading = false;
-  String? _errorMessage;
-
   // Fake course metadata to make it look realistic
   final List<Map<String, dynamic>> _meta = [
     {'code': 'CS-101', 'icon': Icons.computer, 'color': Color(0xFF6C63FF), 'instructor': 'Dr. Ahmed Khan', 'duration': '8 Weeks', 'students': '124'},
@@ -30,26 +28,24 @@ class _CoursesScreenState extends State<CoursesScreen> {
     {'code': 'CS-601', 'icon': Icons.psychology, 'color': Color(0xFFFDAB4D), 'instructor': 'Prof. Amna Shah', 'duration': '11 Weeks', 'students': '142'},
   ];
 
-  Map<String, dynamic> _getMeta(int index) {
-    return _meta[index % _meta.length];
-  }
+  Map<String, dynamic> _getMeta(int index) => _meta[index % _meta.length];
+
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _loadCourses();
+    // Kick off the initial load via the provider (repository decides
+    // API vs cache depending on connectivity).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<CourseProvider>().loadCourses();
+    });
   }
 
-  Future<void> _loadCourses() async {
-    setState(() { _isLoading = true; _errorMessage = null; });
-    try {
-      final courses = await _service.fetchCourses();
-      setState(() => _courses = courses);
-    } catch (e) {
-      setState(() => _errorMessage = e.toString());
-    } finally {
-      setState(() => _isLoading = false);
-    }
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _addCourse() async {
@@ -58,22 +54,15 @@ class _CoursesScreenState extends State<CoursesScreen> {
       MaterialPageRoute(builder: (_) => const CourseFormScreen()),
     );
     if (result == null) return;
-    setState(() => _isLoading = true);
-    try {
-      final newCourse = await _service.createCourse(
-        title: result['title']!,
-        body: result['body']!,
-      );
-      final localCourse = newCourse.copyWith(
-        id: (_courses.isEmpty ? 1 : _courses.map((c) => c.id).reduce((a, b) => a > b ? a : b)) + 1,
-      );
-      setState(() => _courses.insert(0, localCourse));
-      _showSnackbar('Course added successfully!', Colors.green);
-    } catch (e) {
-      _showSnackbar('Error: $e', Colors.red);
-    } finally {
-      setState(() => _isLoading = false);
-    }
+    final provider = context.read<CourseProvider>();
+    final success = await provider.addCourse(
+      title: result['title']!,
+      body: result['body']!,
+    );
+    if (!mounted) return;
+    success
+        ? _showSnackbar('Course added successfully!', Colors.green)
+        : _showSnackbar(provider.errorMessage, Colors.red);
   }
 
   Future<void> _editCourse(Course course) async {
@@ -82,23 +71,16 @@ class _CoursesScreenState extends State<CoursesScreen> {
       MaterialPageRoute(builder: (_) => CourseFormScreen(course: course)),
     );
     if (result == null) return;
-    setState(() => _isLoading = true);
-    try {
-      final updated = await _service.updateCourse(
-        id: course.id,
-        title: result['title']!,
-        body: result['body']!,
-      );
-      setState(() {
-        final idx = _courses.indexWhere((c) => c.id == course.id);
-        if (idx != -1) _courses[idx] = updated;
-      });
-      _showSnackbar('Course updated successfully!', Colors.blue);
-    } catch (e) {
-      _showSnackbar('Error: $e', Colors.red);
-    } finally {
-      setState(() => _isLoading = false);
-    }
+    final provider = context.read<CourseProvider>();
+    final success = await provider.editCourse(
+      course,
+      title: result['title']!,
+      body: result['body']!,
+    );
+    if (!mounted) return;
+    success
+        ? _showSnackbar('Course updated successfully!', Colors.blue)
+        : _showSnackbar(provider.errorMessage, Colors.red);
   }
 
   Future<void> _deleteCourse(Course course) async {
@@ -119,16 +101,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
       ),
     );
     if (confirmed != true) return;
-    setState(() => _isLoading = true);
-    try {
-      await _service.deleteCourse(course.id);
-      setState(() => _courses.removeWhere((c) => c.id == course.id));
-      _showSnackbar('Course deleted.', Colors.orange);
-    } catch (e) {
-      _showSnackbar('Error: $e', Colors.red);
-    } finally {
-      setState(() => _isLoading = false);
-    }
+    final provider = context.read<CourseProvider>();
+    // Optimistic delete happens instantly inside the provider; this just
+    // reports the final outcome.
+    final success = await provider.deleteCourse(course);
+    if (!mounted) return;
+    success
+        ? _showSnackbar('Course deleted.', Colors.orange)
+        : _showSnackbar(provider.errorMessage, Colors.red);
   }
 
   void _showSnackbar(String message, Color color) {
@@ -151,7 +131,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
         backgroundColor: Colors.teal,
         elevation: 0,
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadCourses),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () => context.read<CourseProvider>().loadCourses(),
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -160,69 +143,172 @@ class _CoursesScreenState extends State<CoursesScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Add Course'),
       ),
-      body: _buildBody(),
+      body: Column(
+        children: [
+          _buildSearchBar(),
+          Consumer<CourseProvider>(
+            builder: (_, provider, __) =>
+                provider.isFromCache ? _OfflineBanner(provider: provider) : const SizedBox.shrink(),
+          ),
+          Expanded(child: _buildBody()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (q) => context.read<CourseProvider>().setSearchQuery(q),
+        decoration: InputDecoration(
+          hintText: 'Search courses...',
+          prefixIcon: const Icon(Icons.search, color: Colors.teal),
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
     );
   }
 
   Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          CircularProgressIndicator(color: Colors.teal),
-          SizedBox(height: 16),
-          Text('Loading courses…', style: TextStyle(color: Colors.grey)),
-        ]),
-      );
-    }
+    return Consumer<CourseProvider>(
+      builder: (context, provider, _) {
+        switch (provider.status) {
+          case CourseViewStatus.initial:
+          case CourseViewStatus.loading:
+            return const Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                CircularProgressIndicator(color: Colors.teal),
+                SizedBox(height: 16),
+                Text('Loading courses…', style: TextStyle(color: Colors.grey)),
+              ]),
+            );
 
-    if (_errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.error_outline, color: Colors.red, size: 60),
-            const SizedBox(height: 16),
-            const Text('Something went wrong', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Text(_errorMessage!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: _loadCourses,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.teal,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-            ),
-          ]),
-        ),
-      );
-    }
+          case CourseViewStatus.error:
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.error_outline, color: Colors.red, size: 60),
+                  const SizedBox(height: 16),
+                  const Text('Something went wrong', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Text(provider.errorMessage, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: provider.loadCourses,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.teal,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                  ),
+                ]),
+              ),
+            );
 
-    if (_courses.isEmpty) {
-      return const Center(child: Text('No courses found. Tap + to add one!',
-          style: TextStyle(color: Colors.grey)));
-    }
+          case CourseViewStatus.empty:
+            return RefreshIndicator(
+              onRefresh: provider.loadCourses,
+              color: Colors.teal,
+              child: ListView(
+                children: const [
+                  SizedBox(height: 120),
+                  Center(
+                    child: Column(children: [
+                      Icon(Icons.inbox_outlined, size: 60, color: Colors.grey),
+                      SizedBox(height: 12),
+                      Text('No courses found. Tap + to add one!',
+                          style: TextStyle(color: Colors.grey)),
+                    ]),
+                  ),
+                ],
+              ),
+            );
 
-    return RefreshIndicator(
-      onRefresh: _loadCourses,
-      color: Colors.teal,
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-        itemCount: _courses.length,
-        itemBuilder: (context, index) {
-          final meta = _getMeta(index);
-          return _CourseCard(
-            course: _courses[index],
-            meta: meta,
-            index: index,
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => CourseDetailScreen(course: _courses[index]))),
-            onEdit: () => _editCourse(_courses[index]),
-            onDelete: () => _deleteCourse(_courses[index]),
-          );
-        },
+          case CourseViewStatus.loaded:
+            final courses = provider.courses;
+            if (courses.isEmpty) {
+              // Search produced no matches.
+              return RefreshIndicator(
+                onRefresh: provider.loadCourses,
+                color: Colors.teal,
+                child: ListView(
+                  children: const [
+                    SizedBox(height: 120),
+                    Center(
+                      child: Text('No courses match your search.',
+                          style: TextStyle(color: Colors.grey)),
+                    ),
+                  ],
+                ),
+              );
+            }
+            return RefreshIndicator(
+              onRefresh: provider.loadCourses,
+              color: Colors.teal,
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+                itemCount: courses.length,
+                itemBuilder: (context, index) {
+                  final meta = _getMeta(index);
+                  return _CourseCard(
+                    course: courses[index],
+                    meta: meta,
+                    index: index,
+                    onTap: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => CourseDetailScreen(course: courses[index]))),
+                    onEdit: () => _editCourse(courses[index]),
+                    onDelete: () => _deleteCourse(courses[index]),
+                  );
+                },
+              ),
+            );
+        }
+      },
+    );
+  }
+}
+
+class _OfflineBanner extends StatelessWidget {
+  final CourseProvider provider;
+  const _OfflineBanner({required this.provider});
+
+  @override
+  Widget build(BuildContext context) {
+    final sync = provider.lastSyncTime;
+    final syncText = sync == null
+        ? 'Showing offline data'
+        : 'Offline — last synced ${_friendly(sync)}';
+    return Container(
+      width: double.infinity,
+      color: Colors.orange.shade100,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off, size: 16, color: Colors.deepOrange),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(syncText,
+                style: const TextStyle(fontSize: 12, color: Colors.deepOrange, fontWeight: FontWeight.w600)),
+          ),
+        ],
       ),
     );
+  }
+
+  String _friendly(DateTime time) {
+    final diff = DateTime.now().difference(time);
+    if (diff.inMinutes < 1) return 'just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
   }
 }
 
@@ -261,7 +347,6 @@ class _CourseCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Top color banner ──────────────────────────────────────
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -337,14 +422,11 @@ class _CourseCard extends StatelessWidget {
                 ],
               ),
             ),
-
-            // ── Bottom info section ───────────────────────────────────
             Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Description
                   Text(
                     course.body,
                     maxLines: 2,
@@ -352,7 +434,6 @@ class _CourseCard extends StatelessWidget {
                     style: const TextStyle(color: Colors.black54, fontSize: 13, height: 1.5),
                   ),
                   const SizedBox(height: 12),
-                  // Meta row
                   Row(
                     children: [
                       _MetaChip(icon: Icons.person_outline, label: meta['instructor'] as String, color: color),

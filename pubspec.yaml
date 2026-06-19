@@ -36,6 +36,18 @@ dependencies:
   cupertino_icons: ^1.0.8
   http: ^1.6.0
 
+  # State management (replaces setState-based logic)
+  provider: ^6.1.2
+
+  # Local persistent storage for offline-first caching
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  path_provider: ^2.1.4
+
+  # Connectivity detection used by the repository to decide
+  # whether to hit the API or fall back to the local cache
+  connectivity_plus: ^6.0.5
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
